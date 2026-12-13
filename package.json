@@ -1,0 +1,25 @@
+{
+  "name": "jar-card-pulls",
+  "version": "1.0.0-beta.1",
+  "displayVersion": "Beta V1",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "dependencies": {
+    "camoufox": "0.5.9",
+    "playwright": "1.61.1",
+    "playwright-core": "1.62.0"
+  },
+  "devDependencies": {
+    "@types/node": "25.5.0",
+    "dompurify": "3.5.1",
+    "happy-dom": "21.0.4",
+    "lumiverse-spindle-types": "0.6.84"
+  },
+  "scripts": {
+    "build": "bun run scripts/build.ts",
+    "check:shared": "bun run scripts/shared-mirrors.ts",
+    "sync:shared": "bun run scripts/shared-mirrors.ts --write",
+    "test": "bun run scripts/test.ts"
+  }
+}

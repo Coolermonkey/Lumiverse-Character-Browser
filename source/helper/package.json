@@ -1,0 +1,15 @@
+{
+  "name": "card-pulls-helper",
+  "version": "1.0.0-beta.1",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "dependencies": {
+    "camoufox": "0.5.9",
+    "playwright": "1.61.1",
+    "playwright-core": "1.62.0"
+  },
+  "scripts": {
+    "start": "bun run src/server.ts"
+  }
+}

@@ -1,0 +1,11 @@
+JAR-derived extraction helpers from https://github.com/hydall/JAR, licensed under AGPL-3.0.
+This copy includes the user's local accuracy/reliability fixes and native Lumiverse adaptations:
+- per-page/per-user profile recovery path
+- bounded in-page authenticated requests and avatar downloads
+- shared character-data assembly helpers extracted without changing their behavior
+- exact lore content whitespace and retention of original native entry metadata
+- request guards before initial navigation, blocked service workers, and preserved browser profile locks
+- optional direct catalog navigation and resource-type filtering for the short-lived reusable browse session
+See LICENSE.md for license terms. No JAR server or user data is bundled.
+- Character Browser Camoufox browser adapter, separate identities/profiles and startup interception verification
+- Character Browser local Firefox network guard and authenticated request origin/redirect restrictions

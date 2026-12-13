@@ -1,0 +1,22 @@
+{
+  "name": "Character Browser",
+  "identifier": "jar_card_pulls",
+  "version": "1.0.0-beta.1",
+  "author": "Character Browser",
+  "description": "Character Browser Beta V1. Browse JanitorAI, Chub.ai and Saucepan. Review cards and save them with lorebooks in Lumiverse.",
+  "permissions": [
+    "characters",
+    "world_books",
+    "cors_proxy",
+    "native_execution"
+  ],
+  "entry_backend": "dist/backend.js",
+  "entry_frontend": "dist/frontend.js",
+  "minimum_lumiverse_version": "1.3.0",
+  "requested_capabilities": [
+    "base64_decode"
+  ],
+  "native_runners": {
+    "card-pulls": "dist/native-runner.mjs"
+  }
+}

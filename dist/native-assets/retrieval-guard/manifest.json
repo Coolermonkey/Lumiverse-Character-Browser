@@ -1,0 +1,33 @@
+{
+  "manifest_version": 2,
+  "name": "Character Browser retrieval guard",
+  "version": "1.0.0",
+  "description": "Blocks WebSockets and service-worker script requests in the Character Browser retrieval browser.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "retrieval-guard@card-pulls.local"
+    }
+  },
+  "permissions": [
+    "webRequest",
+    "webRequestBlocking",
+    "<all_urls>"
+  ],
+  "background": {
+    "scripts": [
+      "background.js"
+    ],
+    "persistent": true
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://card-pulls-check.invalid/*"
+      ],
+      "js": [
+        "ready.js"
+      ],
+      "run_at": "document_start"
+    }
+  ]
+}

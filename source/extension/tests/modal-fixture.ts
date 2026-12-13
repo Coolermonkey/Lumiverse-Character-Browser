@@ -1,0 +1,1 @@
+export function fixtureModal(){const root=document.createElement('div');document.body.append(root);let done=()=>{};return {root,onDismiss:(fn:()=>void)=>{done=fn;},dismiss:()=>{root.remove();done();}};}
