@@ -38,7 +38,7 @@ var __require = import.meta.require;
 var require_package = __commonJS(function(exports, module) {
   module.exports = {
     name: "card-pulls-helper",
-    version: "1.0.0-beta.1",
+    version: "1.0.0-beta.2",
     private: true,
     type: "module",
     license: "AGPL-3.0-only",
@@ -2640,17 +2640,28 @@ async function fieldPositions(row, page, url) {
     await row.form?.handle.dispose().catch(() => {});
     row.form = undefined;
     const id = randomBytes(12).toString("hex");
-    const handle = await page.evaluateHandle((prefix) => ({ prefix, sequence: 0, keys: new WeakMap, groups: new WeakMap }), id);
+    const handle = await page.evaluateHandle((prefix) => ({ prefix, sequence: 0, buttons: new WeakMap, keys: new WeakMap, groups: new WeakMap }), id);
     row.form = { id, page, url, handle };
   }
   const form = row.form;
   try {
     return await page.evaluate((registry) => {
       const inputs = Array.from(document.querySelectorAll("input:not([disabled]):not([readonly])"));
-      return inputs.filter((node) => ["text", "email", "password", "tel", "search", "url"].includes(node.type)).slice(0, 40).flatMap((node) => {
+      const groupFor = (form) => {
+        if (!form)
+          return;
+        let group = registry.groups.get(form);
+        if (group === undefined) {
+          group = ++registry.sequence;
+          registry.groups.set(form, group);
+        }
+        return group;
+      };
+      const fields = inputs.filter((node) => ["text", "email", "password", "tel", "search", "url"].includes(node.type)).slice(0, 40).flatMap((node) => {
         const rect = node.getBoundingClientRect();
         const x = Math.max(0, rect.left), y = Math.max(0, rect.top);
-        const right = Math.min(innerWidth, rect.right), bottom = Math.min(innerHeight, rect.bottom);
+        let right = Math.min(innerWidth, rect.right);
+        const bottom = Math.min(innerHeight, rect.bottom);
         if (right <= x || bottom <= y || document.elementFromPoint((x + right) / 2, (y + bottom) / 2) !== node)
           return [];
         let key = registry.keys.get(node);
@@ -2658,14 +2669,30 @@ async function fieldPositions(row, page, url) {
           key = { id: registry.prefix + "-" + ++registry.sequence, type: node.type };
           registry.keys.set(node, key);
         }
-        let group = node.form ? registry.groups.get(node.form) : undefined;
-        if (node.form && group === undefined) {
-          group = ++registry.sequence;
-          registry.groups.set(node.form, group);
+        const group = groupFor(node.form);
+        const mid = (y + bottom) / 2;
+        for (let px = 8;px <= Math.min(64, (right - x) / 3); px += 6) {
+          const other = document.elementFromPoint(right - px, mid);
+          if (!other || other === node)
+            continue;
+          const control = other.closest("button,[role=button],a,svg");
+          if (!control)
+            continue;
+          const left = control.getBoundingClientRect().left;
+          if (left > (x + right) / 2)
+            right = left;
+          break;
         }
+        const css = getComputedStyle(node);
+        const rgb = (s) => s.match(/^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/)?.slice(1).map(Number);
+        let bg = rgb(css.backgroundColor);
+        for (let p = node.parentElement;p && !bg; p = p.parentElement)
+          bg = rgb(getComputedStyle(p).backgroundColor);
+        const metrics = { bg, fg: rgb(css.color), padding: parseFloat(css.paddingLeft), size: parseFloat(css.fontSize), radius: parseFloat(css.borderTopLeftRadius) };
         return [{
           id: key.id,
           group,
+          metrics,
           filled: node.value.length > 0,
           x: x / innerWidth,
           y: y / innerHeight,
@@ -2675,6 +2702,20 @@ async function fieldPositions(row, page, url) {
           email: node.type === "email"
         }];
       });
+      const submits = Array.from(document.querySelectorAll("button,input[type=submit],input[type=image]")).filter((node) => node.form && (node.type === "submit" || node.type === "image") && !node.matches(":disabled")).slice(0, 40).flatMap((node) => {
+        const rect = node.getBoundingClientRect();
+        const x = Math.max(0, rect.left), y = Math.max(0, rect.top);
+        const right = Math.min(innerWidth, rect.right), bottom = Math.min(innerHeight, rect.bottom);
+        if (right <= x || bottom <= y || !node.contains(document.elementFromPoint((x + right) / 2, (y + bottom) / 2)))
+          return [];
+        let id = registry.buttons.get(node);
+        if (id === undefined) {
+          id = ++registry.sequence;
+          registry.buttons.set(node, id);
+        }
+        return [{ id, group: groupFor(node.form), x: x / innerWidth, y: y / innerHeight, right: right / innerWidth, bottom: bottom / innerHeight }];
+      });
+      return { fields, submits };
     }, form.handle);
   } catch (error) {
     if (row.form === form)
@@ -2705,6 +2746,39 @@ async function fitLoginDocument(page) {
   if (height && height !== page.viewportSize()?.height)
     await page.setViewportSize({ width: 440, height });
 }
+async function pagePhase(row, page, url, time) {
+  const path = new URL(url).pathname;
+  const home = /^\/(?:home|explore|discover)?\/?$/.test(path);
+  const initial = row.shownPage !== page || row.shownUrl !== url;
+  if (!row.confirming && !initial)
+    return;
+  const kind = await page.evaluate(() => {
+    const visible = (selector) => Array.from(document.querySelectorAll(selector)).some((n) => {
+      const r = n.getBoundingClientRect();
+      return r.width > 8 && r.height > 8 && getComputedStyle(n).visibility !== "hidden";
+    });
+    if (visible("iframe,[role=alert],input[autocomplete=one-time-code]"))
+      return "prompt";
+    if (!document.body || document.readyState === "loading")
+      return "loading";
+    if (visible("input[type=password],input[type=email],input[autocomplete=username]"))
+      return "form";
+    if (!document.body.innerText.trim() && !visible("button,input,a,canvas"))
+      return "loading";
+    return "other";
+  });
+  if (kind === "prompt" || kind === "form" && !row.confirming)
+    return;
+  if (row.confirming)
+    return { ready: false, confirming: true };
+  if (!row.landing || row.landing.page !== page || row.landing.url !== url)
+    row.landing = { page, url, at: time };
+  const age = time - row.landing.at;
+  if (home && age < 3500)
+    return { ready: false, confirming: !!row.shownPage };
+  if (kind === "loading" && age < 6000 || age < 650)
+    return { ready: false };
+}
 var unavailable = () => Error("This sign-in window is unavailable or has expired. Start sign-in again.");
 function createLoginViews(now = Date.now) {
   const sessions = new Map;
@@ -2723,7 +2797,7 @@ function createLoginViews(now = Date.now) {
     const row = typeof access?.id === "string" ? sessions.get(access.id) : undefined;
     if (!row || row.owner !== owner || typeof access.token !== "string" || !/^[a-f0-9]{64}$/.test(access.token) || !timingSafeEqual(Buffer.from(row.access.token), Buffer.from(access.token)))
       throw unavailable();
-    if (now() - row.created >= 600000 || now() - row.touched >= 120000) {
+    if (now() - row.created >= 600000 || !row.access.desktop && now() - row.touched >= 120000) {
       finish(row.access.id, true);
       throw unavailable();
     }
@@ -2731,7 +2805,7 @@ function createLoginViews(now = Date.now) {
   }
   function sweep() {
     for (const row of sessions.values())
-      if (now() - row.created >= 600000 || now() - row.touched >= 120000)
+      if (now() - row.created >= 600000 || !row.access.desktop && now() - row.touched >= 120000)
         finish(row.access.id, true);
   }
   const timer = setInterval(sweep, 1e4);
@@ -2744,10 +2818,16 @@ function createLoginViews(now = Date.now) {
     for (const page of row.pageIds.keys())
       if (!open.includes(page))
         row.pageIds.delete(page);
-    return open.slice(-6);
+    if (row.pendingPage && !open.includes(row.pendingPage))
+      row.pendingPage = undefined;
+    const visible = open.filter((p) => p.url() !== "about:blank");
+    return (visible.length ? visible : open).slice(-6);
   }
   async function capture(row) {
     const access = row.access;
+    if (access.desktop)
+      throw Error("Use the separate sign-in window.");
+    const revision = row.revision;
     if (!row.context)
       return { ready: false };
     if (row.pending)
@@ -2756,10 +2836,16 @@ function createLoginViews(now = Date.now) {
       const open = pages(row);
       if (!open.length)
         return { ready: false };
+      if (row.pendingPage && open.includes(row.pendingPage) && row.pendingPage.url() !== "about:blank") {
+        row.selected = row.pendingPage;
+        row.pendingPage = undefined;
+      }
       const page = open.includes(row.selected) ? row.selected : open.at(-1);
       row.selected = page;
       const url = page.url(), allowed = loginPageAllowed(row.source, url);
-      const tabs = open.map((p) => ({ id: row.pageIds.get(p), host: p.url() === "about:blank" ? "Starting\u2026" : (() => {
+      if (url === "about:blank")
+        return { ready: false, confirming: !!row.confirming };
+      const tabs = open.filter((p) => p.url() !== "about:blank").map((p) => ({ id: row.pageIds.get(p), host: (() => {
         try {
           return new URL(p.url()).hostname;
         } catch {
@@ -2769,11 +2855,15 @@ function createLoginViews(now = Date.now) {
       if (!allowed)
         return { ready: false, blocked: true, tabs, pageId: row.pageIds.get(page) };
       const cached = row.frames.get(row.cached?.id);
-      if (cached && cached.page === page && cached.url === url && now() - row.lastFrame < 600)
-        return row.cached;
+      if (cached && cached.page === page && cached.url === url && now() - row.lastFrame < 250)
+        return { ...row.cached, tabs };
       try {
-        if (page.evaluate && url !== "about:blank" && hostnames[row.source].includes(new URL(url).hostname))
+        if (page.evaluate && hostnames[row.source].includes(new URL(url).hostname)) {
+          const phase = await pagePhase(row, page, url, now());
+          if (phase)
+            return phase;
           await fitLoginDocument(page);
+        }
         if (page.url() !== url || row.selected !== page || !sessions.has(access.id))
           return { ready: false };
         let bytes = await page.screenshot({ type: "jpeg", quality: 86, scale: "device", timeout: 5000 });
@@ -2787,10 +2877,12 @@ function createLoginViews(now = Date.now) {
         if (page.url() !== url || row.selected !== page || !sessions.has(access.id))
           return { ready: false };
         const firstParty = url !== "about:blank" && hostnames[row.source].includes(new URL(url).hostname);
-        const fields = firstParty && page.locator ? await fieldPositions(row, page, url).catch(() => {
+        const controls = firstParty && page.locator ? await fieldPositions(row, page, url).catch(() => {
           return;
         }) : undefined;
         if (page.url() !== url || row.selected !== page || !sessions.has(access.id))
+          return { ready: false };
+        if (revision !== row.revision || row.input)
           return { ready: false };
         const viewport = page.viewportSize() || { width: 440, height: 620 }, id = randomBytes(12).toString("hex");
         row.frames.set(id, { page, url, at: now() });
@@ -2798,9 +2890,14 @@ function createLoginViews(now = Date.now) {
           row.frames.delete(row.frames.keys().next().value);
         const image = "data:image/jpeg;base64," + bytes.toString("base64");
         const imageKey = cached && cached.page === page && cached.url === url && row.cached?.image === image ? row.cached.imageKey : id;
+        row.shownPage = page;
+        row.shownUrl = url;
+        row.landing = undefined;
         row.lastFrame = now();
-        return row.cached = { ready: true, fields, formId: fields ? row.form?.id : undefined, externalProvider: !firstParty && url !== "about:blank", id, pageId: row.pageIds.get(page), tabs, width: viewport.width, height: viewport.height, image, imageKey };
-      } catch {
+        return row.cached = { ready: true, fields: controls?.fields, submits: controls?.submits, formId: controls?.fields ? row.form?.id : undefined, externalProvider: !firstParty && url !== "about:blank", id, pageId: row.pageIds.get(page), tabs, width: viewport.width, height: viewport.height, image, imageKey };
+      } catch (error) {
+        if (row.confirming || page.isClosed() || page.url() !== url || /navigation|execution context was destroyed/i.test(String(error)))
+          return { ready: false, confirming: !!row.confirming };
         throw Error("The sign-in page is changing. Wait a moment and try again.");
       }
     })().finally(() => {
@@ -2821,6 +2918,8 @@ function createLoginViews(now = Date.now) {
   async function input(owner, access, value) {
     const row = lookup(owner, access);
     row.touched = now();
+    if (row.access.desktop)
+      throw Error("Use the separate sign-in window.");
     if (now() - row.windowAt >= 1000) {
       row.windowAt = now();
       row.inputs = 0;
@@ -2833,6 +2932,8 @@ function createLoginViews(now = Date.now) {
       const page = pages(row).find((p) => row.pageIds.get(p) === value.pageId);
       if (!page)
         throw unavailable();
+      row.revision++;
+      row.pendingPage = undefined;
       row.selected = page;
       row.cached = undefined;
       return;
@@ -2891,12 +2992,14 @@ function createLoginViews(now = Date.now) {
       apply = () => page.mouse.wheel(0, value.delta);
     else
       throw Error("Unsupported sign-in input.");
+    row.revision++;
     row.input = (async () => {
       try {
         await apply();
       } catch (cause) {
         throw Error("Could not send input to the sign-in page. Try again.", { cause });
       } finally {
+        row.revision++;
         row.cached = undefined;
       }
     })().finally(() => {
@@ -2905,16 +3008,21 @@ function createLoginViews(now = Date.now) {
     await row.input;
   }
   return {
-    create(owner, source, onCancel = () => {}) {
+    create(owner, source, onCancel = () => {}, desktop = false) {
       sweep();
       if (!owner || !sources.includes(source))
         throw unavailable();
       if (sessions.size >= 8 || [...sessions.values()].some((row) => row.owner === owner))
         throw Error("Finish or cancel your existing sign-in window first.");
-      const access = { id: randomBytes(24).toString("hex"), token: randomBytes(32).toString("hex") };
-      const row = { owner, source, access, onCancel, created: now(), touched: now(), pageIds: new Map, frames: new Map, lastFrame: 0, windowAt: now(), inputs: 0 };
+      const access = { id: randomBytes(24).toString("hex"), token: randomBytes(32).toString("hex"), ...desktop ? { desktop: true } : {} };
+      const row = { revision: 0, owner, source, access, onCancel, created: now(), touched: now(), pageIds: new Map, frames: new Map, lastFrame: 0, windowAt: now(), inputs: 0 };
       sessions.set(access.id, row);
-      const hook = { assertActive: () => {
+      const hook = { desktop, confirming: (active = true) => {
+        row.confirming = active;
+        row.revision++;
+        row.cached = undefined;
+        row.frames.clear();
+      }, assertActive: () => {
         if (!sessions.has(access.id))
           throw unavailable();
       }, attach: async (context) => {
@@ -2928,8 +3036,10 @@ function createLoginViews(now = Date.now) {
           await close();
         })();
         row.context = context;
+        if (desktop)
+          return;
         context.on("page", (page) => {
-          row.selected = page;
+          row.pendingPage = page;
           row.cached = undefined;
           page.setViewportSize({ width: 440, height: 620 }).catch(() => {});
         });
@@ -5359,9 +5469,27 @@ class NativeExtractor {
       const result = await this.modules.capture.openLogin(ctx);
       if (!result.loggedIn)
         throw Error("JanitorAI sign-in was not completed.");
-      const page = ctx.pages()[0] || await ctx.newPage();
-      await page.goto(catalogRequest().url, { waitUntil: "domcontentloaded" });
+      remote?.confirming?.();
+      let page = ctx.pages()[0] || await ctx.newPage();
+      const catalogUrl = catalogRequest().url;
+      for (let attempt = 0;attempt < 2; attempt++) {
+        remote?.assertActive?.();
+        try {
+          const response = await page.goto(catalogUrl, { waitUntil: "domcontentloaded" });
+          if (response?.status?.() === 429)
+            throw Error("JanitorAI is limiting requests. Wait a little before trying again.");
+          break;
+        } catch (error) {
+          remote?.assertActive?.();
+          if (!String(error?.message).includes("NS_BINDING_ABORTED"))
+            throw error;
+          if (attempt)
+            throw Error("JanitorAI interrupted the sign-in check twice. Check your account status on Browse before signing in again.");
+          page = await ctx.newPage();
+        }
+      }
       const deadline = Date.now() + 180000;
+      let checks = 0;
       while (Date.now() < deadline) {
         let readable = false;
         try {
@@ -5375,10 +5503,12 @@ class NativeExtractor {
             throw Error("JanitorAI login could not be confirmed. Check your account using the JanitorAI account status on Browse.");
           return this.reportAccount(status);
         }
+        if (++checks === 3)
+          remote?.confirming?.(false);
         await page.waitForTimeout(1500);
       }
       throw Error("Catalog access is still blocked. Complete the CAPTCHA in the sign-in window and try again.");
-    }, { mode: remote ? "remote-login" : "visible" });
+    }, { mode: remote && !remote.desktop ? "remote-login" : "visible" });
   }
   async browse(input, progress) {
     const request = catalogRequest(input);
@@ -7684,8 +7814,10 @@ function allowVerificationRequest(source, value, method, navigationPath) {
     return true;
   if (u.hostname === "challenges.cloudflare.com")
     return true;
+  if (source === "chub" && method === "POST" && u.pathname === "/authentication/login")
+    return u.origin === "https://ro.chub.ai" || u.origin === "https://gateway.chub.ai";
   if (source === "chub" && u.origin === "https://gateway.chub.ai")
-    return method === "POST" && u.pathname === "/authentication/login" || u.pathname.startsWith("/cdn-cgi/challenge-platform/");
+    return u.pathname.startsWith("/cdn-cgi/challenge-platform/");
   if (u.origin !== origins2[source])
     return false;
   if (u.pathname.startsWith("/cdn-cgi/challenge-platform/"))
@@ -7717,12 +7849,12 @@ class SourceAccess {
   }
   launchAccountWindow(directory, remote) {
     if (!this.deps.launch)
-      return import_browser3.default.launchJanitorBrowser(directory, remote ? "remote-login" : "visible");
+      return import_browser3.default.launchJanitorBrowser(directory, remote && !remote.desktop ? "remote-login" : "visible");
     return this.deps.launch(directory, {
-      headless: !!remote,
+      headless: !!remote && !remote.desktop,
       serviceWorkers: "block",
       acceptDownloads: false,
-      ...remote ? { viewport: { width: 440, height: 620 }, deviceScaleFactor: 2 } : { viewport: { width: 1100, height: 800 } }
+      ...remote && !remote.desktop ? { viewport: { width: 440, height: 620 }, deviceScaleFactor: 2 } : { viewport: { width: 1100, height: 800 } }
     });
   }
   key(source) {
@@ -7880,7 +8012,7 @@ class SourceAccess {
       if (remote)
         await remote.attach(context);
       const page = context.pages()[0] || await context.newPage();
-      progress("Log in to " + (source === "chub" ? "Chub.ai" : source === "datacat" ? "Datacat" : "Saucepan") + (remote ? " in the sign-in panel. Complete any human verification there." : " in the window on your Lumiverse PC. Complete any human verification there."));
+      progress("Log in to " + (source === "chub" ? "Chub.ai" : source === "datacat" ? "Datacat" : "Saucepan") + (remote && !remote.desktop ? " in the sign-in panel. Complete any human verification there." : " in the window on your Lumiverse PC. Complete any human verification there."));
       await page.goto(origins2[source] + navigationPath, { waitUntil: "domcontentloaded", timeout: 45000 });
       const deadline = Date.now() + 300000;
       let lastToken = "", lastCheck = 0;
@@ -7898,6 +8030,7 @@ class SourceAccess {
           lastCheck = Date.now();
           const lastStatus = await this.probe(source, auth);
           if (lastStatus.state === "signed_in") {
+            remote?.confirming?.();
             if (this.stopped)
               throw Error("Lumiverse is shutting down.");
             if (source === "datacat") {
@@ -9842,7 +9975,7 @@ async function nativeSource(user, path, body) {
       if (!gate.allowed)
         return { safetyWait: true, safety: gate.safety };
     }
-    const job = { id: randomUUID10(), operation: body.operation, status: "running", createdAt: Date.now(), message: body.operation.endsWith("-login") ? body.remoteLogin === true ? "Finish signing in in the sign-in panel." : "Finish signing in on the Lumiverse PC." : catalog ? `Loading ${directSource === "saucepan" ? "Saucepan" : directSource === "datacat" ? "Datacat" : body.operation === "chub-browse" ? "Chub.ai" : "JanitorAI"} cards\u2026` : chubBook || saucepanBook || datacatBook ? "Loading lorebook data\u2026" : lorebook ? "Loading " + lorebook.kind + " page\u2026" : infoId ? "Loading character page\u2026" : "Starting extraction\u2026" };
+    const job = { id: randomUUID10(), operation: body.operation, status: "running", createdAt: Date.now(), message: body.operation.endsWith("-login") ? body.remoteLogin === true && !body.desktopLogin ? "Complete sign-in in the panel." : "Complete sign-in on the computer running Lumiverse." : catalog ? `Loading ${directSource === "saucepan" ? "Saucepan" : directSource === "datacat" ? "Datacat" : body.operation === "chub-browse" ? "Chub.ai" : "JanitorAI"} cards\u2026` : chubBook || saucepanBook || datacatBook ? "Loading lorebook data\u2026" : lorebook ? "Loading " + lorebook.kind + " page\u2026" : infoId ? "Loading character page\u2026" : "Starting extraction\u2026" };
     if (kind === "inspect")
       job.download = { source: site, name: typeof body.cardName === "string" && body.cardName.trim().slice(0, 300) || chubId || directId || url || "Card" };
     if (job.download && (chubId || directId || url)) {
@@ -9852,7 +9985,7 @@ async function nativeSource(user, path, body) {
     }
     const remote = body.remoteLogin === true && (body.operation.endsWith("-login") || body.operation === "datacat-verify") ? loginViews.create(user, site, () => {
       job.cancelRequested = true;
-    }) : undefined;
+    }, body.desktopLogin === true) : undefined;
     const readHandle = readOnly && body.readKey ? processing.begin(user, body._client, body.readKey) : undefined;
     jobs.set(job.id, { user, job });
     holdResources(resources);

@@ -3273,6 +3273,13 @@ function createExtension(api, native) {
       busy.delete(user);
     }
   }
+  async function desktopAllowed(user) {
+    try {
+      return !!native && await api.users?.getRole?.(user) === "operator";
+    } catch {
+      return false;
+    }
+  }
   async function dispatch(user, command, args = {}, session = "backend") {
     args = { ...args, _client: session };
     if (!user)
@@ -3365,11 +3372,19 @@ function createExtension(api, native) {
     }
     if (command === "state")
       await renew(user, args.reconnect === true);
-    if (command === "start")
+    if (command === "start") {
+      if (typeof args.operation === "string" && (args.operation.endsWith("-login") || args.operation === "datacat-verify")) {
+        args.remoteLogin = true;
+        if (args.desktopLogin === true && (!["janitor-login", "chub-login", "saucepan-login"].includes(args.operation) || !await desktopAllowed(user)))
+          throw Error("Only the Lumiverse operator can open a window on this computer. Use Sign in instead.");
+      }
       await renew(user, true);
+    }
     if (command === "list")
       await syncReceipts(user);
     const result = await control(user, command, args);
+    if (command === "accounts" && await desktopAllowed(user))
+      return { ...result, desktopLogin: true };
     if (command === "job" && result?.phase === "downloaded" && !busy.has(user))
       heartbeat(user).catch(() => {});
     if (command === "save-filters" && args.includeNsfw !== undefined)

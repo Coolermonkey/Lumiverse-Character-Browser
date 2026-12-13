@@ -2,6 +2,16 @@ import {accountSources,type AccountSource,type AccountStatus} from '../shared/ac
 import {sourceName} from './sources';
 import {wireSourceLink} from './page-info';
 
+export function signInError(message:string){
+  if(/(?:^|\s)(?:page\.)?(?:goto|screenshot|evaluate|waitForTimeout):|NS_BINDING_ABORTED|net::ERR_|Call log:|Target page, context or browser has been closed/i.test(message)){
+    return 'Sign-in was interrupted. Check your account status and try again if you’re still signed out.';
+  }
+  if(/browserType\.launch|launchPersistentContext|Failed to launch browser/i.test(message)){
+    return 'The browser couldn’t open. Check Browser integration in Settings and try again.';
+  }
+  return message;
+}
+
 // The standalone helper predates the account dropdown and still names the old location in errors.
 export function accountErrorMessage(message:string){
   return message
@@ -91,8 +101,8 @@ export function createAccountIndicator(host:HTMLElement,dropdown:HTMLElement,sho
   };
 }
 
-export type AccountAction={source:AccountSource;kind:'login'|'logout'};
-export function createAccountPanel(root:HTMLElement,actions:{login:(source:AccountSource)=>Promise<void>;signOut?:(source:AccountSource)=>Promise<void>;check:()=>Promise<void>;linkChub?:(token:string)=>Promise<void>;cancelWaiting?:()=>void},sources:readonly AccountSource[]=accountSources){
+export type AccountAction={source:AccountSource;kind:'login'|'logout';desktop?:boolean};
+export function createAccountPanel(root:HTMLElement,actions:{login:(source:AccountSource,desktop?:boolean)=>Promise<void>;signOut?:(source:AccountSource)=>Promise<void>;check:()=>Promise<void>;linkChub?:(token:string)=>Promise<void>;cancelWaiting?:()=>void},sources:readonly AccountSource[]=accountSources){
   const el=<K extends keyof HTMLElementTagNameMap>(tag:K,text:string,parent:HTMLElement)=>{const node=document.createElement(tag);node.textContent=text;parent.append(node);return node;};
   const heading=el('div','',root);heading.className='results-header';
   const identity=el('div','',heading);identity.className='dropdown-account-heading';
@@ -103,8 +113,8 @@ export function createAccountPanel(root:HTMLElement,actions:{login:(source:Accou
   const waiting=el('div','',feedback);waiting.hidden=true;
   const waitText=el('span','',waiting);waitText.setAttribute('role','status');
   const cancelWait=el('button','Cancel request',waiting);cancelWait.type='button';cancelWait.onclick=()=>actions.cancelWaiting?.();
-  let busy=false,dead=false,checking:'queued'|'running'|null=null;
-  const cards=new Map<AccountSource,{box:HTMLElement;status:HTMLElement;time:HTMLElement;button:HTMLButtonElement;logout?:HTMLButtonElement;action?:AccountAction;queued?:boolean}>();
+  let canOpenDesktop=false,busy=false,dead=false,checking:'queued'|'running'|null=null;
+  const cards=new Map<AccountSource,{box:HTMLElement;status:HTMLElement;time:HTMLElement;button:HTMLButtonElement;desktop:HTMLButtonElement;logout?:HTMLButtonElement;action?:AccountAction;queued?:boolean}>();
   function renderButtons(source:AccountSource){
     const card=cards.get(source)!;
     const state=card.box.dataset.state,signedIn=state==='signed_in';
@@ -113,6 +123,8 @@ export function createAccountPanel(root:HTMLElement,actions:{login:(source:Accou
     if(card.button.textContent!==loginText)card.button.textContent=loginText;
     card.button.setAttribute('aria-label',card.action?.kind==='login'?card.button.textContent:state==='verification_required'?'Verify account on '+sourceName(source):label+' to '+sourceName(source));
     card.button.disabled=signedIn||!!card.action||source==='chub'&&linking;
+    card.desktop.hidden=!canOpenDesktop||source==='datacat'||signedIn;
+    card.desktop.disabled=!card.desktop.hidden&&card.button.disabled;
     if(card.logout){
       card.logout.hidden=state==='signed_out'&&card.action?.kind!=='logout';
       card.logout.disabled=!!card.action||source==='chub'&&linking;
@@ -142,7 +154,11 @@ export function createAccountPanel(root:HTMLElement,actions:{login:(source:Accou
     const time=el('p','',box);time.className='muted';
     const button=el('button','Sign in',box);button.type='button';button.className='account-login primary';button.setAttribute('aria-label','Sign in to '+sourceName(source));button.onclick=()=>{if(!button.disabled)press(source,'login',()=>actions.login(source));};
     const signOut=actions.signOut;
-    const card={box,status,time,button,logout:signOut?el('button','Sign out',box):undefined};
+    const desktop=el('button','Sign in on the Lumiverse computer',box);
+    desktop.type='button';desktop.hidden=true;desktop.className='account-desktop-login';
+    desktop.title='Open a separate browser window on the computer running Lumiverse.';
+    desktop.onclick=()=>{if(!desktop.hidden&&!desktop.disabled)press(source,'login',()=>actions.login(source,true));};
+    const card={box,status,time,button,desktop,logout:signOut?el('button','Sign out',box):undefined};
     cards.set(source,card);
     const logout=card.logout;
     if(signOut&&logout){
@@ -152,6 +168,10 @@ export function createAccountPanel(root:HTMLElement,actions:{login:(source:Accou
     }
   }
   let linking=false,connect:HTMLButtonElement|undefined,tokenField:HTMLInputElement|undefined,chubOptions:HTMLDetailsElement|undefined;
+  function clearToken(){
+    if(tokenField)tokenField.value='';
+    if(chubOptions)chubOptions.open=false;
+  }
   if(actions.linkChub){
     const linkChub=actions.linkChub;
     const details=el('details','',cards.get('chub')!.box);details.className='cp-disclosure';
@@ -178,8 +198,15 @@ export function createAccountPanel(root:HTMLElement,actions:{login:(source:Accou
     };
   }
   return {
+    clearToken,
+    desktopAvailable(value:boolean){
+      if(value===canOpenDesktop)return;
+      canOpenDesktop=value;
+      for(const site of cards.keys())renderButtons(site);
+    },
     feedback,datacatBox:cards.get('datacat')?.box,
     select(source:AccountSource){
+      if(source!=='chub')clearToken();
       siteName.textContent=sourceName(source);
       for(const [site,card] of cards)card.status.hidden=card.box.hidden=site!==source;
     },
@@ -191,7 +218,7 @@ export function createAccountPanel(root:HTMLElement,actions:{login:(source:Accou
       renderButtons(account.source);
       if(account.source==='chub'&&chubOptions){
         chubOptions.hidden=signedIn;
-        if(signedIn){chubOptions.open=false;if(tokenField)tokenField.value='';}
+        if(signedIn)clearToken();
       }
       c.time.textContent=account.checkedAt>0&&account.state!=='unknown'?'Checked '+new Date(account.checkedAt).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}):'';
     }},
@@ -206,6 +233,6 @@ export function createAccountPanel(root:HTMLElement,actions:{login:(source:Accou
       if(waitText.textContent!==message)waitText.textContent=message;
     },
     error(message:string){if(!dead){notice.hidden=false;notice.textContent=message;}},
-    dispose(){dead=true;if(tokenField)tokenField.value='';},
+    dispose(){dead=true;clearToken();},
   };
 }

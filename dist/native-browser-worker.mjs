@@ -5,6 +5,22 @@ import { CamoufoxFetcher, RepoConfig, taggedVersions, webdl, selectedLaunchPath 
 import { findInstalledVersion } from "camoufox/dist/multiversion.js";
 
 // helper/src/browser-integrity.ts
+var repositoryId = 834082440;
+var ownerId = 72637910;
+async function browserRepository(request = fetch) {
+  const response = await request("https://api.github.com/repositories/" + repositoryId, {
+    redirect: "error",
+    signal: AbortSignal.timeout(20000),
+    headers: { Accept: "application/vnd.github+json" }
+  });
+  if (!response.ok)
+    throw Error("GitHub could not confirm the browser repository (" + response.status + "). Retry setup later.");
+  const repo = await response.json();
+  if (repo?.id !== repositoryId || repo.owner?.id !== ownerId || typeof repo.full_name !== "string" || !/^[a-zA-Z0-9-]+\/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/.test(repo.full_name)) {
+    throw Error("The browser repository could not be verified. Check for a Character Browser update.");
+  }
+  return repo.full_name;
+}
 var VERIFIED_BROWSER_BUILD = "158.0.1-beta.41";
 var hashes = {
   "lin.arm64": "60e25f6eb95e13d9ec655bc02913d51057e669cb31542e6ace9d2190ab5380af",
@@ -14,13 +30,13 @@ var hashes = {
   "win.i686": "5c6b4e57764ff6caa568c6ce77a01c03c7ad5da560c3e22097def2c28235f09d",
   "win.x86_64": "2644bd14f1cc345c768f6a70b576bcc87eb3d0bf0df54856d6fe0bbc3027515f"
 };
-function requireVerifiedBrowserAsset(build, asset, os, arch) {
+function requireVerifiedBrowserAsset(build, asset, os, arch, repository) {
   const expected = hashes[os + "." + arch];
   if (build !== VERIFIED_BROWSER_BUILD || asset.version.fullString !== build || !expected)
     throw Error("This browser build is not approved for this platform.");
-  const url = "https://github.com/daijro/camoufox/releases/download/v" + build + "/camoufox-" + build + "-" + os + "." + arch + ".zip";
+  const url = "https://github.com/" + repository + "/releases/download/v" + build + "/camoufox-" + build + "-" + os + "." + arch + ".zip";
   if (asset.url !== url)
-    throw Error("Browser download did not match the approved release.");
+    throw Error("The browser download address changed unexpectedly. Check for a Character Browser update.");
   if (!asset.sha256 || !/^[a-f0-9]{64}$/i.test(asset.sha256) || asset.sha256.toLowerCase() !== expected)
     throw Error("Browser download verification is unavailable or does not match the approved release. Please retry later.");
   return expected;
@@ -31,13 +47,16 @@ var report = (value) => process.stdout.write("CARD_PULLS_SETUP " + JSON.stringif
 `);
 try {
   const build = process.argv[2];
-  if (!/^\d+\.\d+\.[\w.-]+$/.test(build || ""))
-    throw Error("Invalid browser version.");
+  if (build !== VERIFIED_BROWSER_BUILD)
+    throw Error("This browser version is not approved. Update Character Browser.");
   report({ phase: "preparing" });
-  const repo = RepoConfig.getDefault(), version = (await taggedVersions(repo, "v" + build)).find((v) => v.version.fullString === build);
+  const repository = await browserRepository();
+  const repo = RepoConfig.getDefault();
+  const lookup = new RepoConfig({ ...repo, repos: [repository] });
+  const version = (await taggedVersions(lookup, "v" + build)).find((v) => v.version.fullString === build);
   if (!version)
-    throw Error("The required browser build is unavailable for this platform.");
-  version.sha256 = requireVerifiedBrowserAsset(build, version, repo.getOsName(), repo.getArch());
+    throw Error("The approved browser build is unavailable for this platform. Check for a Character Browser update.");
+  version.sha256 = requireVerifiedBrowserAsset(build, version, repo.getOsName(), repo.getArch(), repository);
 
   class ProgressFetcher extends CamoufoxFetcher {
     static async downloadFile(file, url) {

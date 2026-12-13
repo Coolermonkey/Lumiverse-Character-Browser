@@ -370,10 +370,12 @@ export class NativeExtractor {
       if(remote)await remote.attach(ctx);
       const result=await this.modules.capture.openLogin(ctx);
       if(!result.loggedIn)throw Error('JanitorAI sign-in was not completed.');
+      remote?.confirming?.();
       // Verification remains visible and human-controlled; never solve a CAPTCHA.
       const page=ctx.pages()[0]||await ctx.newPage();
       await page.goto(catalogRequest().url,{waitUntil:'domcontentloaded'});
       const deadline=Date.now()+180000;
+      let checks=0;
       while(Date.now()<deadline){
         let readable=false;
         try{parseCatalog(await page.content(),1);readable=true;}catch{}
@@ -383,10 +385,13 @@ export class NativeExtractor {
           if(status.state!=='signed_in')throw Error('JanitorAI login could not be confirmed. Check your account using the JanitorAI account status on Browse.');
           return this.reportAccount(status);
         }
+        // If the catalog still needs attention, release the transition so
+        // a human can complete verification even on a non-iframe prompt.
+        if(++checks===3)remote?.confirming?.(false);
         await page.waitForTimeout(1500);
       }
       throw Error('Catalog access is still blocked. Complete the CAPTCHA in the sign-in window and try again.');
-    },{mode:remote?'remote-login':'visible'});
+    },{mode:remote&&!remote.desktop?'remote-login':'visible'});
   }
   async browse(input:any,progress:(message:string)=>void){
     const request=catalogRequest(input);

@@ -3,9 +3,39 @@ import {spawnSync} from 'node:child_process';
 import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,dirname,basename,resolve} from 'node:path';
-import {requireVerifiedBrowserAsset,VERIFIED_BROWSER_BUILD as build} from '../src/browser-integrity';
+import {browserRepository,requireVerifiedBrowserAsset as verify,VERIFIED_BROWSER_BUILD as build} from '../src/browser-integrity';
+import nativeBrowser from '../src/services/card-pulls/vendor/browser.js';
+import sharedBrowser from '../../extension/shared/vendor/browser.js';
+const requireVerifiedBrowserAsset=(...args:[string,Parameters<typeof verify>[1],string,string])=>verify(...args,'daijro/camoufox');
 const sha='2644bd14f1cc345c768f6a70b576bcc87eb3d0bf0df54856d6fe0bbc3027515f';
 const asset=()=>({url:`https://github.com/daijro/camoufox/releases/download/v${build}/camoufox-${build}-win.x86_64.zip`,sha256:sha,version:{fullString:build}});
+test('setup and both browser launch paths pin the same version',()=>{
+ expect(nativeBrowser.CAMOUFOX_BUILD).toBe(build);
+ expect(sharedBrowser.CAMOUFOX_BUILD).toBe(build);
+});
+const metadata={id:834082440,owner:{id:72637910},full_name:'daijro/camoucat'};
+const lookup=(data:unknown,status=200)=>browserRepository((async(url:string,opts:RequestInit)=>{
+ expect(url).toBe('https://api.github.com/repositories/834082440');
+ expect(opts.redirect).toBe('error');
+ return Response.json(data,{status});
+}) as typeof fetch);
+test('a repository rename preserves the exact reviewed asset and digest',async()=>{
+ for(const full_name of ['daijro/camoufox','daijro/camoucat','daijro/another-name']){
+  const repo=await lookup({...metadata,full_name});
+  const next={...asset(),url:asset().url.replace('daijro/camoufox',full_name)};
+  expect(verify(build,next,'win','x86_64',repo)).toBe(sha);
+  for(const url of [next.url.replace(full_name,'daijro/unrelated'),next.url.replace('github.com','example.org'),next.url.replace('win.x86_64','lin.arm64'),next.url.replace('/v'+build,'/latest')]){
+   expect(()=>verify(build,{...next,url},'win','x86_64',repo)).toThrow();
+  }
+  expect(()=>verify(build,{...next,sha256:'0'.repeat(64)},'win','x86_64',repo)).toThrow();
+ }
+});
+test('wrong repository, changed ownership, unsafe paths and API failures stop installation',async()=>{
+ for(const change of [{id:1},{owner:{id:2}},{owner:null},{full_name:'daijro/..'},{full_name:'daijro/x?y'},{full_name:'a/b/c'},{full_name:'daijro/%2e%2e'}]){
+  await expect(lookup({...metadata,...change})).rejects.toThrow('could not be verified');
+ }
+ await expect(lookup(metadata,403)).rejects.toThrow('403');
+});
 test('approved browser requires the exact build, platform, repository and digest',()=>{
  expect(requireVerifiedBrowserAsset(build,asset(),'win','x86_64')).toBe(sha);
  for(const override of [{sha256:undefined},{sha256:''},{sha256:'a'.repeat(64)},{sha256:'sha256:'+sha},{url:asset().url.replace('daijro','unapproved')},{url:asset().url+'?download=1'},{version:{fullString:'other'}}])expect(()=>requireVerifiedBrowserAsset(build,{...asset(),...override},'win','x86_64')).toThrow();

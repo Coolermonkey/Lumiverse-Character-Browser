@@ -1,6 +1,6 @@
 # Developing Character Browser Beta V1
 
-The display label is **Beta V1**. Build `1.0.0-beta.1` uses the same extension identifier, `jar_card_pulls`, as earlier releases. Keep `extension/package.json`, `extension/spindle.json` and `helper/package.json` aligned. Settings reads `displayVersion` from the extension package. Update the manifest description and the settings test when changing the display label.
+The display label is **Beta V1**. Build `1.0.0-beta.2` uses `jar_card_pulls` for all installations so Lumiverse can find its original account storage. Imported character and lorebook metadata retain their original keys for recovery. Keep `extension/package.json`, `extension/spindle.json` and `helper/package.json` aligned. Settings reads `displayVersion` from the extension package. Update the manifest description and the settings test when changing the display label.
 
 Build the UI, backend and native helper together. The build and test commands leave Lumiverse and installed user data alone. For installation and supported sites, see the [user guide](README.md).
 
@@ -102,7 +102,7 @@ The direct-attachment tests cover both runtime copies, reused script fidelity, c
 
 ## Browser integrity and credentials
 
-The approved browser catalog is `helper/src/browser-integrity.ts`. Review release repository, asset filename, platform, version and SHA-256 together when changing Camoufox builds. The installer rejects missing or changed digests before calling Camoufox's byte-verifying extraction path. `helper/tests/browser-integrity.test.ts` checks platform selection and exercises the installed library against matching/corrupted fixture ZIPs in an isolated cache, without downloading a browser.
+The approved browser catalog is `helper/src/browser-integrity.ts`. Setup resolves the current name of GitHub repository 834082440 and verifies owner ID 72637910. It requests the pinned version tag only. For a future upgrade, review the version, filenames, all six platform digests and compatibility with the pinned Camoufox library. Update the catalog and both browser launch adapters together. Run the integrity tests and a clean install before publishing. The installer rejects missing or changed digests before calling Camoufox's byte-verifying extraction path. `helper/tests/browser-integrity.test.ts` checks platform selection and exercises the installed library against matching/corrupted fixture ZIPs in an isolated cache, without downloading a browser.
 
 Native Chub/Saucepan credentials use the fixed slots in `extension/src/credential-wire.ts`. The host adapter calls only the current user's enclave. The native adapter keeps an in-memory snapshot and queues writes on the existing serialized request/poll transport; acknowledgements do not use a recursive host call. Failed writes poison that source until reconnect, and retirement waits for an outstanding enclave write before permitting a replacement runner. Null records are retained as sign-out tombstones to prevent interrupted legacy cleanup from restoring old tokens.
 

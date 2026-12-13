@@ -94,6 +94,11 @@ export function createExtension(api:any,native?:{source:(user:string,path:string
       }
     }finally{busy.delete(user);}
   }
+  // Opening a window exposes the host desktop. Check the authenticated
+  // Lumiverse operator again at launch, regardless of frontend controls.
+  async function desktopAllowed(user:string){
+    try{return !!native&&await api.users?.getRole?.(user)==='operator';}catch{return false;}
+  }
   async function dispatch(user:string,command:string,args:any={},session='backend'){
     // Ownership comes from Spindle's authenticated session, never the message payload.
     args={...args,_client:session};
@@ -144,9 +149,17 @@ export function createExtension(api:any,native?:{source:(user:string,path:string
     }
     if(command==='helper-disconnect'){await call(user,'/v1/unpair',{});await api.enclave.delete(credential,user);await userStorage.delete('helper.json',user);paired.delete(user);recent.delete(user);sentFilter.delete(user);await remember(user,false);return {paired:false};}
     if(command==='state')await renew(user,args.reconnect===true);
-    if(command==='start')await renew(user,true);
+    if(command==='start'){
+      if(typeof args.operation==='string'&&(args.operation.endsWith('-login')||args.operation==='datacat-verify')){
+        args.remoteLogin=true;
+        if(args.desktopLogin===true&&(!['janitor-login','chub-login','saucepan-login'].includes(args.operation)||!await desktopAllowed(user)))
+          throw Error('Only the Lumiverse operator can open a window on this computer. Use Sign in instead.');
+      }
+      await renew(user,true);
+    }
     if(command==='list')await syncReceipts(user);
     const result=await control(user,command,args);
+    if(command==='accounts'&&await desktopAllowed(user))return {...result,desktopLogin:true};
     if(command==='job'&&result?.phase==='downloaded'&&!busy.has(user))void heartbeat(user).catch(()=>{});
     if(command==='save-filters'&&args.includeNsfw!==undefined)await syncFilter(user);
     if(command==='preview'&&result.hasAvatar)result.avatarUrl=await source(user,'/avatar',{id:args.id});

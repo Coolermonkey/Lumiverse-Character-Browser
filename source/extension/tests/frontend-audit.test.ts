@@ -187,6 +187,29 @@ for(const site of ['janitor','chub','saucepan','datacat'])test(site+' mobile sig
     expect(cancels).toBe(2);
   }finally{releaseAck?.();await app.close();}
 });
+test('sign-in opens immediately and cancellation retires a late session without showing a frame',async()=>{
+  let resolveStart!:(value:any)=>void,cancels=0,frames=0;
+  const app=await accountFixture(command=>{
+    if(command==='accounts')return {accounts:[{source:'janitor',state:'signed_out'}]};
+    if(command==='start')return new Promise(resolve=>resolveStart=resolve);
+    if(command==='login-frame')frames++;
+    if(command==='login-cancel')cancels++;
+    if(command==='job')return {operation:'janitor-login',status:cancels?'canceled':'running'};
+    if(command==='list')return {captures:[]};
+    return {};
+  });
+  try{
+    app.activate();await wait();app.openAccount('janitor');
+    app.root.querySelector<HTMLButtonElement>('[data-source=janitor] .account-login')!.click();
+    const modal=app.window.document.querySelector('.fixture-modal .login-view')!;
+    expect(modal.querySelector('.login-wait')?.textContent).toContain('Opening JanitorAI');
+    expect(modal.querySelector('img')!.hasAttribute('src')).toBe(false);
+    modal.querySelector<HTMLButtonElement>('[aria-label="Cancel sign-in"]')!.click();
+    await wait();resolveStart({id:'slow',loginView:{id:'late',token:'fixture'}});await wait();
+    expect(cancels).toBe(1);expect(frames).toBe(0);
+    expect(app.window.document.querySelector('.login-view')).toBeNull();
+  }finally{await app.close();}
+});
 test('returning from Google in the only JanitorAI tab opens a fresh email form after cancellation',async()=>{
   let starts=0,canceled=false,acknowledged=false;
   const app=await accountFixture((command,args)=>{
@@ -285,3 +308,21 @@ test('an expired browse job clears the busy panel so reopening can retry',async(
   finally{await app.close();}
 });
 
+
+test('closing the menu or switching sites forgets an unsubmitted Chub token',async()=>{
+ const requests:string[]=[];
+ const app=await accountFixture(command=>{requests.push(command);return {};});
+ try{
+  app.openAccount('chub');
+  const details=app.root.querySelector<HTMLDetailsElement>('.account-card[data-source="chub"] details')!;
+  const field=details.querySelector('input')!;
+  details.open=true;field.focus();field.value='placeholder';field.blur();
+  expect(field.value).toBe('placeholder');
+  app.root.querySelector<HTMLButtonElement>('.source-account-status')!.click();
+  expect(field.value).toBe('');expect(details.open).toBe(false);
+  app.openAccount('chub');details.open=true;field.value='second';
+  app.openAccount('janitor');app.openAccount('chub');
+  expect(field.value).toBe('');expect(details.open).toBe(false);
+  expect(requests.filter(name=>name.includes('token'))).toHaveLength(0);
+ }finally{await app.close();}
+});

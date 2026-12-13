@@ -1,6 +1,7 @@
 import {test,expect} from 'bun:test';
 import {Window} from 'happy-dom';
-import {createDownloadManager,type ManagerState,type ManagerRow} from '../src/download-manager';
+import {createDownloadManager,downloadManagerCss,type ManagerState,type ManagerRow} from '../src/download-manager';
+import {workspaceCss} from '../src/workspace-design';
 function fixture(){
  const window=new Window(),before=globalThis.document;(globalThis as any).document=window.document;
  const root=document.createElement('div');document.body.append(root);
@@ -9,6 +10,24 @@ function fixture(){
  const state=(rows:ManagerRow[],active=0,waiting=0):ManagerState=>({rows,active,waiting,completed:2,total:rows.length,reviews:rows.filter(r=>r.state==='ready').length,paused:false,finished:active+waiting===0,loaded:true});
  return {root,manager,row,state,keys:()=>Array.from(root.querySelectorAll<HTMLElement>('.manager-item'),r=>r.dataset.key),clear:()=>root.querySelector<HTMLButtonElement>('.manager-clear')!,close:async()=>{manager.dispose();(globalThis as any).document=before;await window.happyDOM.close();}};
 }
+test('only active downloads and saves keep the ring moving, including under reduced motion',async()=>{
+ const f=fixture();try{
+  const toggle=f.root.querySelector('.manager-toggle')!;
+  const spinning=()=>toggle.hasAttribute('data-spinning');
+  expect(downloadManagerCss).toMatch(/\[data-spinning\]::before\{[^}]*animation:pulls-download-orbit [^}]*infinite/);
+  expect(workspaceCss).not.toMatch(/\[data-spinning\]::before\{[^}]*animation:\s*none/);
+  f.manager.show(f.state([f.row('one','queued')],0,1));expect(spinning()).toBe(false);
+  for(const status of ['active','saving'] as const){
+   f.manager.show(f.state([f.row('one',status),f.row('two','ready')],1));
+   expect(spinning()).toBe(true);
+   f.manager.setConnection('reconnecting');expect(spinning()).toBe(false);
+   f.manager.setConnection('connected');expect(spinning()).toBe(true);
+  }
+  for(const status of ['ready','done','failed','canceled'] as const){
+   f.manager.show(f.state([f.row('one',status)]));expect(spinning()).toBe(false);
+  }
+ }finally{await f.close();}
+});
 test('Clear removes only completed/canceled rows, retains work and counters, and survives polling',async()=>{
  const f=fixture();try{
   const rows=(['done','canceled','queued','active','saving','ready','failed'] as const).map(s=>f.row(s,s)),state=f.state(rows,2,1);

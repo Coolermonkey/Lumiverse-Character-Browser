@@ -21,3 +21,29 @@ test('unrelated browser failures are not retried and repeated aborts cannot loop
   finally {await engine.closeBrowse();}
  }
 });
+
+for(const scenario of ['recover','twice','other','cancel','limited','expired']){
+ test('Janitor post-login catalog navigation: '+scenario,async()=>{
+  let logins=0,tabs=0,checks=0,canceled=false;
+  const urls:string[]=[],reports:any[]=[];
+  const first={goto:async(url:string)=>{
+   urls.push(url);canceled=scenario==='cancel';
+   throw Error(scenario==='other'?'Network unavailable':'goto: NS_BINDING_ABORTED\nCall log: navigating to catalog');
+  }};
+  const next={goto:async(url:string)=>{
+   urls.push(url);if(scenario==='twice')throw Error('goto: NS_BINDING_ABORTED');
+   return {status:()=>scenario==='limited'?429:200};
+  },content:async()=>html};
+  const ctx={pages:()=>[first],route:async()=>{},newPage:async()=>{tabs++;return next;}};
+  const modules:any={capture:{BrowserManager:class{async withBrowser(fn:any){return fn(ctx);}},openLogin:async()=>{logins++;return {loggedIn:true};}},
+   trigger:{authedFetch:async()=>{checks++;return {status:scenario==='expired'?401:200,body:JSON.stringify({username:'Fixture'})};}}};
+  const engine=new NativeExtractor(mkdtempSync(join(tmpdir(),'post-login-')),modules,60000,s=>reports.push(s));
+  const result=engine.login({attach:async()=>{},assertActive:()=>{if(canceled)throw Error('Canceled');}});
+  if(scenario==='recover')expect(await result).toMatchObject({state:'signed_in',username:'Fixture'});
+  else await expect(result).rejects.toThrow(({twice:'interrupted',other:'Network unavailable',cancel:'Canceled',limited:'limiting requests',expired:'could not be confirmed'} as any)[scenario]);
+  expect(logins).toBe(1);expect(tabs).toBe(['other','cancel'].includes(scenario)?0:1);
+  expect(urls.length).toBe(1+tabs);expect(new Set(urls).size).toBe(1);
+  expect(checks).toBe(['recover','expired'].includes(scenario)?1:0);
+  expect(reports.length).toBe(scenario==='recover'?1:0);
+ });
+}

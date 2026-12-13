@@ -28,7 +28,10 @@ export function allowVerificationRequest(source:LoginSource,value:string,method:
   if(u.hostname!==host&&!u.hostname.endsWith('.'+host)&&!resources.includes(u.hostname)&&!(source==='datacat'&&u.hostname==='ella.janitorai.com'))return false;
   if(['GET','HEAD','OPTIONS'].includes(method))return true;
   if(u.hostname==='challenges.cloudflare.com')return true;
-  if(source==='chub'&&u.origin==='https://gateway.chub.ai')return method==='POST'&&u.pathname==='/authentication/login'||u.pathname.startsWith('/cdn-cgi/challenge-platform/');
+  // Chub's password form uses ro.chub.ai. Older clients use the gateway.
+  if(source==='chub'&&method==='POST'&&u.pathname==='/authentication/login')
+    return u.origin==='https://ro.chub.ai'||u.origin==='https://gateway.chub.ai';
+  if(source==='chub'&&u.origin==='https://gateway.chub.ai')return u.pathname.startsWith('/cdn-cgi/challenge-platform/');
   if(u.origin!==origins[source])return false;
   if(u.pathname.startsWith('/cdn-cgi/challenge-platform/'))return true;
   // A completed interstitial can submit a form back to the original page.
@@ -51,10 +54,10 @@ export class SourceAccess{
   private accountEpoch=new Map<LoginSource,number>();
   constructor(private readonly directory:string,private readonly deps:Dependencies){}
   private launchAccountWindow(directory:string,remote?:LoginViewHook){
-    if(!this.deps.launch)return browserRuntime.launchJanitorBrowser(directory,remote?'remote-login':'visible');
+    if(!this.deps.launch)return browserRuntime.launchJanitorBrowser(directory,remote&&!remote.desktop?'remote-login':'visible');
     return this.deps.launch(directory,{
-      headless:!!remote,serviceWorkers:'block',acceptDownloads:false,
-      ...(remote?{viewport:{width:440,height:620},deviceScaleFactor:2}:{viewport:{width:1100,height:800}}),
+      headless:!!remote&&!remote.desktop,serviceWorkers:'block',acceptDownloads:false,
+      ...(remote&&!remote.desktop?{viewport:{width:440,height:620},deviceScaleFactor:2}:{viewport:{width:1100,height:800}}),
     });
   }
   private key(source:LoginSource){return 'card_pulls_'+source+'_session';}
@@ -160,7 +163,7 @@ export class SourceAccess{
       if(this.deps.verify)await this.deps.verify(context);else if(!this.deps.launch)await browserRuntime.verifyInterception(context);
       if(remote)await remote.attach(context);
       const page=context.pages()[0]||await context.newPage();
-      progress('Log in to '+(source==='chub'?'Chub.ai':source==='datacat'?'Datacat':'Saucepan')+(remote?' in the sign-in panel. Complete any human verification there.':' in the window on your Lumiverse PC. Complete any human verification there.'));
+      progress('Log in to '+(source==='chub'?'Chub.ai':source==='datacat'?'Datacat':'Saucepan')+(remote&&!remote.desktop?' in the sign-in panel. Complete any human verification there.':' in the window on your Lumiverse PC. Complete any human verification there.'));
       await page.goto(origins[source]+navigationPath,{waitUntil:'domcontentloaded',timeout:45000});
       const deadline=Date.now()+300000;let lastToken='',lastCheck=0;
       while(Date.now()<deadline&&!this.stopped){
@@ -173,6 +176,7 @@ export class SourceAccess{
         if(auth?.token&&(auth.token!==lastToken||Date.now()-lastCheck>=10000)){
           lastToken=auth.token;lastCheck=Date.now();const lastStatus=await this.probe(source,auth);
           if(lastStatus.state==='signed_in'){
+            remote?.confirming?.();
             if(this.stopped)throw Error('Lumiverse is shutting down.');
             if(source==='datacat'){const cookies=await context.cookies(origins.datacat+'/api/');auth.cookie=cookies.map((c:any)=>c.name+'='+c.value).join('; ');}
             await this.save(source,{...auth,kind:'account'},remote);return this.report(lastStatus);

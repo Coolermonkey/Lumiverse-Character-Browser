@@ -301,6 +301,7 @@ export const workspaceCss=`
 .jar-native.compact-browse .feed-title+.muted{margin:6px 0}
 @media(prefers-reduced-motion:reduce){
   .jar-native.compact-browse .browse-controls{transition:none}
-  .jar-native .source-account-status[data-tone=warning],.jar-native .download-manager .manager-toggle[data-signal],.jar-native .download-manager .manager-toggle[data-spinning]::before{animation:none}
+  /* Keep the active download ring moving. Only suppress decorative pulses and flashes. */
+  .jar-native .source-account-status[data-tone=warning],.jar-native .download-manager .manager-toggle[data-signal]{animation:none}
 }
 `;

@@ -24,7 +24,7 @@ import {pageInfoCss} from './page-info-style';
 import {createCardReview,reviewIcon} from './card-review';
 import {cardReviewCss} from './card-review-style';
 import {createFiltersPanel} from './browser-filters';
-import {accountErrorMessage,createAccountPanel,createAccountIndicator,type AccountAction} from './account-panel';
+import {accountErrorMessage,signInError,createAccountPanel,createAccountIndicator,type AccountAction} from './account-panel';
 import type {AccountStatus} from '../shared/accounts';
 import {datacatAccount,datacatAccountCss} from './datacat-account';
 import {workspaceCss,sectionSwitcher,enableTabKeys} from './workspace-design';
@@ -94,6 +94,7 @@ export function setupWorkspace(ctx:SpindleFrontendContext,{showDatacat}:{showDat
     try{
       const result=await helperTransport.request(command,args,timeout,signal);
       if((command==='job'||command==='start'||command==='helper-status')&&typeof result?.error==='string')result.error=accountErrorMessage(result.error);
+      if((result?.operation||args.operation)?.endsWith?.('-login')&&typeof result?.error==='string')result.error=signInError(result.error);
       if(command==='janitor-chat-greetings')resourcesFreed();
       if((command==='card-favorite'||command==='catalog-lorebooks')&&args.source==='janitor'&&!result?.deferred)browsers.janitor.wakeMedia();
       if(['catalog-lorebooks','janitor-media-badge','chub-gallery-badge','saucepan-gallery-badge'].includes(command)&&result?.deferred!==true)resourcesFreed();
@@ -102,7 +103,7 @@ export function setupWorkspace(ctx:SpindleFrontendContext,{showDatacat}:{showDat
       if(command==='janitor-chat-greetings'&&(error as any)?.code!=='GREETINGS_BUSY')resourcesFreed();
       if(signal?.aborted)throw error;
       if(!disposed&&generation===connectionGeneration&&connectionInterrupted(error))recovery.interrupt();
-      if(error instanceof Error)error.message=accountErrorMessage(error.message);
+      if(error instanceof Error)error.message=accountErrorMessage(args.operation?.endsWith?.('-login')?signInError(error.message):error.message);
       throw error;
     }finally{
       if(['gallery','tag-options','card-favorite','sign-out','chub-link','cancel-read'].includes(command))resourcesFreed();
@@ -123,6 +124,7 @@ export function setupWorkspace(ctx:SpindleFrontendContext,{showDatacat}:{showDat
     accountPanel.select(source);
     void readAccounts(true);
   },()=>{
+    accountPanel.clearToken();
     if(accountCheckPending){accountCheckPending=false;accountPanel.checkState(null);}
     cancelWaitingAccount();
   });
@@ -220,7 +222,28 @@ export function setupWorkspace(ctx:SpindleFrontendContext,{showDatacat}:{showDat
   picker.onchange=()=>selectTab(picker.value as Source);
   browseTab.onclick=()=>selectTab(lastSource);
   let loginView:ReturnType<typeof createLoginView>|null=null;
-  const start=async(operation:string,args:any={})=>{if(activeJob||starting)throw Error('A Character Browser action is still running.');starting=true;accountPanel.busy(true);try{const job=await request('start',{operation,...((operation.endsWith('-login')||operation==='datacat-verify')?{remoteLogin:true}:{}),...args});if(disposed){if(job.loginView)void cancelLogin(job.loginView).catch(()=>{});return;}if(job.loginView){indicator.close(true);loginView?.finish();loginView=createLoginView(ctx,operationSource(operation),job.loginView,{request,cancel:async reopenEmail=>{
+  const start=async(operation:string,args:any={})=>{
+    if(activeJob||starting)throw Error('A Character Browser action is still running.');
+    starting=true;accountPanel.busy(true);
+    const login=operation.endsWith('-login');
+    let opening:ReturnType<typeof createLoginView>|undefined,canceled=false;
+    let cancelSession:((reopen?:boolean)=>Promise<void>)|undefined;
+    try{
+      // Show one dialog immediately. A cancellation before the helper replies
+      // still owns the late session and must close it without painting a frame.
+      if(login&&!args.desktopLogin&&ctx.ui.showModal){
+        indicator.close(true);loginView?.finish();
+        opening=loginView=createLoginView(ctx,operationSource(operation),null,{
+          request,onEnded:wakePoll,cancel:async reopen=>{
+            canceled=true;
+            if(cancelSession)await cancelSession(reopen);
+          }
+        });
+      }
+      const job=await request('start',{operation,...((login||operation==='datacat-verify')?{remoteLogin:true}:{}),...args});
+      if(disposed){if(job.loginView)void cancelLogin(job.loginView).catch(()=>{});return;}
+      if(job.loginView){
+        cancelSession=async reopenEmail=>{
           if(activeJob!==job.id)return;
           loginView=null;
           if(reopenEmail&&!disposed){if(selectedTab==='janitor')indicator.open();pendingAccount={source:'janitor',kind:'login'};}
@@ -240,7 +263,29 @@ export function setupWorkspace(ctx:SpindleFrontendContext,{showDatacat}:{showDat
             };
             cancelRetry=retry;
           }
-        }});}acceptQueue(job.queue);if(job.safetyWait){acceptSafety(job.safety);return job;}if(job.queueChanged)return job;activeJob=job.id;foregroundOperation=operation;if(operation.endsWith('-info'))infoJob=job.id;say(job.message||'Starting…');wakePoll();return job;}finally{starting=false;resourcesFreed();if(!disposed)accountPanel.busy(!!activeJob);}};
+        };
+        if(opening){if(!canceled)opening.connect(job.loginView);}
+        else{
+          indicator.close(true);loginView?.finish();
+          loginView=createLoginView(ctx,operationSource(operation),job.loginView,{request,cancel:cancelSession,onEnded:wakePoll});
+        }
+      }else if(opening){opening.finish();loginView=null;}
+      acceptQueue(job.queue);
+      if(job.safetyWait){acceptSafety(job.safety);return job;}
+      if(job.queueChanged)return job;
+      activeJob=job.id;foregroundOperation=operation;
+      if(operation.endsWith('-info'))infoJob=job.id;
+      if(canceled&&cancelSession)void cancelSession();
+      say(login?'':job.message||'Starting…');wakePoll();return job;
+    }catch(error){
+      if(opening){
+        opening.finish();loginView=null;
+        if(disposed||canceled)return;
+        if(selectedTab===operationSource(operation))indicator.open();
+      }
+      throw error;
+    }finally{starting=false;resourcesFreed();if(!disposed)accountPanel.busy(!!activeJob);}
+  };
   async function cancelLogin(access:any){try{await request('login-cancel',access);}finally{if(!disposed)wakePoll();}}
   const browsers={} as Record<Source,ReturnType<typeof createBrowserPanel>>;
   let showNsfwImages=false;
@@ -610,7 +655,7 @@ export function setupWorkspace(ctx:SpindleFrontendContext,{showDatacat}:{showDat
     pendingAccount=null;runningAccount=action;
     accountPanel.waiting(null);accountPanel.action(action.source,action.kind);
     try{
-      if(action.kind==='login')await start(action.source+'-login');
+      if(action.kind==='login')await start(action.source+'-login',action.desktop?{desktopLogin:true}:{});
       else{
         const status=await request('sign-out',{source:action.source});
         if(disposed)return;
@@ -625,16 +670,16 @@ export function setupWorkspace(ctx:SpindleFrontendContext,{showDatacat}:{showDat
       if(!disposed){accountPanel.action(action.source);void flushAccountAction();void flushAccountCheck();void flushBrowse();void flushInfo();}
     }
   }
-  function requestAccountAction(source:Source,kind:AccountAction['kind']){
+  function requestAccountAction(source:Source,kind:AccountAction['kind'],desktop=false){
     if(kind==='login'&&source!=='datacat'&&!onboarding.ready()){indicator.close();onboarding.open();return Promise.resolve();}
-    pendingAccount={source,kind};
+    pendingAccount={source,kind,desktop};
     retryFailedStartup();
     const result=flushAccountAction();
     if(pendingAccount&&!recovery.active)wakePoll();
     return result;
   }
   const accountPanel=createAccountPanel(accountDropdown,{
-    login:source=>requestAccountAction(source,'login'),signOut:source=>requestAccountAction(source,'logout'),
+    login:(source,desktop)=>requestAccountAction(source,'login',desktop),signOut:source=>requestAccountAction(source,'logout'),
     cancelWaiting:cancelWaitingAccount,check:async()=>{
       accountCheckPending=true;accountPanel.checkState('queued');retryFailedStartup();await flushAccountCheck();
     },linkChub:async token=>{
@@ -652,6 +697,9 @@ export function setupWorkspace(ctx:SpindleFrontendContext,{showDatacat}:{showDat
     const seq=++accountRead;
     const task=request('accounts').then(data=>{
       if(disposed||seq!==accountRead)return;
+      const client=ctx.client?.getInfo?.();
+      const local=['localhost','127.0.0.1','[::1]'].includes(document.location.hostname);
+      accountPanel.desktopAvailable(data.desktopLogin===true&&!client?.isMobile&&(client?.kind==='desktop'||local));
       if(linkedAccount&&data.datacatClient){linkedAccount.show(data.datacatClient);accountPanel.datacatMethod(data.datacatClient.independent||data.datacatClient.configured);}
       showAccounts(data.accounts);
     }).catch(e=>{if(!disposed&&seq===accountRead){indicator.unavailable();accountPanel.error(e.message);}})
@@ -1095,7 +1143,7 @@ export function setupWorkspace(ctx:SpindleFrontendContext,{showDatacat}:{showDat
           if(job.download&&(observed?.id!==activeJob||observed?.canceling!==!!job.cancelRequested)){
             observed={...job.download,id:activeJob,canceling:!!job.cancelRequested};if(selectedTab==='recent')renderHistory();
           }
-          say(job.cancelRequested?'Canceling the current extraction…':job.message||'Extracting…');
+          if(!foregroundOperation?.endsWith('-login'))say(job.cancelRequested?'Canceling the current extraction…':job.message||'Extracting…');
         }
         else{
           const completedJob=activeJob;

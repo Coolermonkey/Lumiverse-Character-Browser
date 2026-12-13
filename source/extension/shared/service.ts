@@ -284,13 +284,13 @@ async function nativeSource(user:string,path:string,body?:any){
       jobs.delete(finished[0]);
     }
     if(kind==='inspect'||datacatBook){const gate=downloadSafety().reserve(site);if(!gate.allowed)return {safetyWait:true,safety:gate.safety};}
-    const job={id:randomUUID(),operation:body.operation,status:'running',createdAt:Date.now(),message:body.operation.endsWith('-login')?(body.remoteLogin===true?'Finish signing in in the sign-in panel.':'Finish signing in on the Lumiverse PC.'):catalog?`Loading ${directSource==='saucepan'?'Saucepan':directSource==='datacat'?'Datacat':body.operation==='chub-browse'?'Chub.ai':'JanitorAI'} cards…`:(chubBook||saucepanBook||datacatBook)?'Loading lorebook data…':lorebook?'Loading '+lorebook.kind+' page…':infoId?'Loading character page…':'Starting extraction…'} as any;
+    const job={id:randomUUID(),operation:body.operation,status:'running',createdAt:Date.now(),message:body.operation.endsWith('-login')?(body.remoteLogin===true&&!body.desktopLogin?'Complete sign-in in the panel.':'Complete sign-in on the computer running Lumiverse.'):catalog?`Loading ${directSource==='saucepan'?'Saucepan':directSource==='datacat'?'Datacat':body.operation==='chub-browse'?'Chub.ai':'JanitorAI'} cards…`:(chubBook||saucepanBook||datacatBook)?'Loading lorebook data…':lorebook?'Loading '+lorebook.kind+' page…':infoId?'Loading character page…':'Starting extraction…'} as any;
     if(kind==='inspect')job.download={source:site,name:(typeof body.cardName==='string'&&body.cardName.trim().slice(0,300))||chubId||directId||url||'Card'};
     if(job.download&&(chubId||directId||url)){
       job.download.key=site+'/'+(chubId||directId||url)!.toLowerCase();
       if(body.queueTicket)job.queueTicket=body.queueTicket;
     }
-    const remote=body.remoteLogin===true&&(body.operation.endsWith('-login')||body.operation==='datacat-verify')?loginViews.create(user,site,()=>{job.cancelRequested=true;}):undefined;
+    const remote=body.remoteLogin===true&&(body.operation.endsWith('-login')||body.operation==='datacat-verify')?loginViews.create(user,site,()=>{job.cancelRequested=true;},body.desktopLogin===true):undefined;
     jobs.set(job.id,{user,job});for(const key of resources)busyResources.add(key);
     const keepCapture=(capture:any)=>{
       lifetime.assertActive();

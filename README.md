@@ -1,169 +1,90 @@
 # 🌐 Lumiverse Character Browser
 
-**Browse, discover, and import character cards without leaving Lumiverse.**
+**Browse, preview and import character cards without leaving Lumiverse.**
 
-Character Browser is an unofficial Lumiverse extension designed to make discovering and importing characters from popular AI roleplay platforms easier. Browse multiple platforms through a unified interface and import characters directly into your Lumiverse library.
-
-![Version](https://img.shields.io/badge/version-Beta%20V1-blue)
+![Version](https://img.shields.io/badge/version-1.0.0--beta.2-blue)
 ![Lumiverse](https://img.shields.io/badge/Lumiverse-1.3.0%2B-purple)
 ![License](https://img.shields.io/badge/license-AGPL--3.0-green)
 ![Status](https://img.shields.io/badge/status-beta-orange)
 
----
+Character Browser is an unofficial Lumiverse extension for JanitorAI, Chub.ai and Saucepan. Search by name, paste a character link or browse creators you follow. Preview available greetings, galleries and lorebooks before importing a card. Open **History** to revisit earlier imports.
 
-## ✨ Features
+**Beta.2** improves sign-in, adds an optional desktop sign-in window and fixes the download indicator. [Read the patch notes](PATCH-NOTES.md) · [Report an issue](https://github.com/Coolermonkey/Lumiverse-Character-Browser/issues)
 
-- **Multi-platform browsing** — Discover characters from multiple supported platforms in one place.
-- **Direct character imports** — Save characters directly to your Lumiverse library.
-- **Character previews** — Review available character information before importing.
-- **Lorebook support** — Import supported lorebooks alongside their associated characters.
-- **Account integration** — Sign into supported platforms from within the extension.
-- **Following feeds** — Browse content from creators you follow on supported platforms.
-- **Search and discovery** — Find characters through platform-specific browsing and search tools.
-- **Import history** — Keep track of previously downloaded characters.
-- **Integrated browser** — Optional browser integration for platforms that require it.
+## 🌍 Supported platforms
 
-## 🌍 Supported Platforms
+| Site | Browser integration | Import |
+| --- | --- | --- |
+| JanitorAI | Required for browsing and sign-in | Choose **Extract**, review the character and select **Save card**. |
+| Chub.ai | Used for built-in sign-in, extra gallery images and linked lorebooks. Token sign-in is also available. | Choose **Download** to import the character and available lorebooks. |
+| Saucepan | Required for sign-in | Choose **Download** to import the character and available lorebooks. |
 
-| Platform | Status |
-| --- | --- |
-| JanitorAI | 🟢 Supported |
-| Chub.ai | 🟢 Supported |
-| Saucepan | 🟢 Supported |
-| Datacat | 🔴 Currently unavailable |
+Datacat is unavailable in this beta. Site permissions and account access determine which content you can import.
 
-Available features may vary between platforms depending on their functionality and restrictions.
+**JanitorAI preview notice** — If a character has missing greetings, opening the preview may create a chat in your JanitorAI history. No message is sent.
 
 ## 📦 Installation
 
-### Requirements
+You need Lumiverse **1.3.0 or newer** with native runner support and an internet connection.
 
-- Lumiverse **1.3.0 or newer**
-- Native runner support
-- An internet connection
+1. Download `Character-Browser-Beta-V1-1.0.0-beta.2.zip` from [Releases](https://github.com/Coolermonkey/Lumiverse-Character-Browser/releases) when available. Extract the ZIP and copy the included `jar_card_pulls` folder into Lumiverse’s `data/extensions/` directory.
+2. Check that the manifest is at `data/extensions/jar_card_pulls/repo/spindle.json`.
+3. In Lumiverse, open **Extend**, choose **Import local** from the menu, enable **Character Browser** and grant **Native execution**.
+4. Open **Cards** in the sidebar. For JanitorAI, choose **Install browser**. You can skip setup and install the browser later in Character Browser settings.
 
-### First-Time Installation
-
-1. Download the latest ZIP from the **[Releases](../../releases)** page.
-2. Extract the downloaded ZIP.
-3. Copy the `jar_card_pulls` folder into your Lumiverse `data/extensions/` directory.
-4. Open Lumiverse and navigate to **Extend**.
-5. Open the menu and select **Import local**.
-6. Enable **Character Browser** and grant Native execution permission.
-7. Open **Cards** from the Lumiverse sidebar.
-
-For JanitorAI support, select **Install browser** when prompted. You can also skip this step and install the browser later through the extension's settings.
-
-Sign into the platforms you wish to use through their respective account menus.
+**Using GitHub’s Code → Download ZIP instead?** Extract the archive and create `data/extensions/jar_card_pulls/repo/`. Copy the contents of the extracted project folder into `repo/` so that `spindle.json` sits directly inside it. Continue from step 2.
 
 ## 🔄 Updating
 
-Already have Character Browser installed?
-
-1. Disable the extension in Lumiverse.
-2. Back up your existing `jar_card_pulls` folder.
-3. Download and extract the latest release.
-4. Copy the contents of the new `jar_card_pulls/repo/` folder over your existing `repo/` folder.
-5. Preserve your existing storage, native-runtime, and node_modules folders.
-6. Re-enable the extension and refresh Lumiverse.
-
-The internal extension identifier remains unchanged to preserve compatibility with existing installations and settings.
+1. Disable Character Browser in Lumiverse and back up the existing `jar_card_pulls` folder.
+2. Extract the new version. Merge the contents of the installer’s `jar_card_pulls/repo/` folder into the existing `repo/` folder, replacing matching files. For a GitHub source archive, use the folder containing the top-level `spindle.json`.
+3. Keep the existing `storage/`, `native-runtime/` and `repo/node_modules/` folders in place.
+4. Re-enable the extension and refresh Lumiverse. Under **Cards → Settings → Extractor**, confirm the connected build is `1.0.0-beta.2`. The display label remains **Beta V1**.
 
 ## 📖 Using Character Browser
 
-### JanitorAI
-
-JanitorAI requires browser integration and an authenticated account.
-
-Browse for a character, open its preview, select **Extract**, review the retrieved information, and select **Save card**.
-
-Previewing a character with missing greetings may create a chat in your JanitorAI history. No message is sent.
-
-### Chub.ai & Saucepan
-
-Select a character and use the **Download** button to import it directly into Lumiverse, including available supported lorebooks.
-
-A green checkmark indicates a successful download.
-
-Previously imported characters can be reviewed through **History**.
-
-## 🚧 Beta Notice
-
-Character Browser is currently in public beta.
-
-Bugs, compatibility issues, and unexpected behavior may occur. Supported platforms may also introduce changes that temporarily affect browsing or importing functionality.
-
-Feedback and bug reports are appreciated!
-
-### Current Release
-
-| | |
-| --- | --- |
-| Release | Beta V1 |
-| Build | `1.0.0-beta.1` |
-| Minimum Lumiverse version | `1.3.0` |
+- **Sign in** — Open the site’s account menu. Choose **Sign in** and complete any verification the site requests. On Chub.ai, use **Sign in another way?** to connect with an access token.
+- **Desktop sign-in** — Lumiverse operators using the desktop app or a local desktop connection can choose **Sign in on the Lumiverse computer**. The window opens on the computer running Lumiverse. Only use this option on a desktop you control.
+- **Following** — Sign in to see cards from creators you follow. If a feed appears empty, check your content filters and excluded tags under **Settings → Browsing**.
+- **Downloads** — Select the arrow in the bottom-right corner to open the queue. The ring rotates during downloads and saves, including when reduced motion is enabled. A green checkmark indicates completion.
 
 ## 🔧 Troubleshooting
 
-**Sign-in is stuck or queued**
+**Sign-in is stuck or queued**  
+Check **Native execution** in Lumiverse’s **Extend** panel and **Browser integration** in Character Browser settings. Check the site’s account status before retrying.
 
-Ensure Native execution is enabled in Lumiverse's Extend panel. Cancel the pending request and retry from the platform's account menu.
+**An imported character is missing**  
+Open the download queue to check for a pending review or an error. Check **History** for previous downloads.
 
-**Browser integration is not installed**
+**Updating or reinstalling**  
+Uninstalling can remove the extension’s browser and local runtime. To keep your current installation, use the update steps above.
 
-Navigate to **Settings → Browser Integration** within Character Browser to install it.
+## 🐛 Reporting issues
 
-**A downloaded character is missing**
+This extension is in public beta. Changes to supported sites can affect browsing, sign-in or imports.
 
-Check the extension's History panel to review the download.
+[Open an issue](https://github.com/Coolermonkey/Lumiverse-Character-Browser/issues) with your extension build, Lumiverse version, operating system, affected site, steps to reproduce and any relevant error message. Remove credentials, tokens, personal details and private character content from logs and screenshots.
 
-**Reinstalling the extension**
+## 💻 Source code
 
-Uninstalling may remove the extension's browser and local runtime. Use the update procedure instead if you wish to preserve your existing installation.
-
-## 🐛 Reporting Issues
-
-Encountered a bug or have a feature suggestion?
-
-Open an issue on the **[GitHub Issues](../../issues)** page.
-
-When reporting a bug, please include:
-
-- Character Browser version
-- Lumiverse version
-- Operating system
-- Affected platform
-- Steps to reproduce the issue
-- Relevant error messages or screenshots
-
-Please remove any personal information, account credentials, session tokens, or private character content before submitting a report.
-
-## 💻 Source Code
-
-The source code, development documentation, tests, and compiled extension are included in this repository.
-
-| Directory | Description |
+| Path | Contents |
 | --- | --- |
-| `dist/` | Compiled extension files |
-| `source/` | Source code, development documentation, and tests |
-| `licenses/` | Third-party licensing information |
-| `spindle.json` | Lumiverse extension manifest |
+| [spindle.json](spindle.json) | Lumiverse extension manifest |
+| [dist/](dist/) | Compiled extension and native runner |
+| [source/](source/) | Extension and helper source, tests and [build instructions](source/DEVELOPMENT.md) |
+| [licenses/](licenses/) | Third-party licenses |
 
-## 🔒 Privacy & Permissions
+Run the development commands in the [developer guide](source/DEVELOPMENT.md) from the `source/` directory. The development build writes to `source/extension/dist/`.
 
-Character Browser uses native execution and optional browser integration to communicate with supported platforms.
+## 🔒 Privacy and permissions
 
-Some functionality requires signing into third-party services. Users are responsible for reviewing the permissions granted to the extension and respecting the terms of service and content ownership policies of supported platforms.
+Character Browser uses native execution and optional browser integration to communicate with supported platforms. Review the requested permissions and use content in accordance with each platform’s terms and the creator’s rights.
 
 ## 📜 License
 
-This project is licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)**.
+Licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)**. See [LICENSE.md](LICENSE.md), [third-party notices](THIRD-PARTY-NOTICES.txt) and [licenses/](licenses/).
 
-See [LICENSE.md](LICENSE.md) and the `licenses/` directory for additional information.
-
-## Disclaimer
-
-Character Browser is an independent, unofficial community extension. It is not affiliated with, endorsed by, or officially supported by Lumiverse, JanitorAI, Chub.ai, Saucepan, or their respective developers.
+Character Browser is an independent community extension. It is not affiliated with or endorsed by Lumiverse, JanitorAI, Chub.ai, Saucepan or their developers.
 
 ---
 

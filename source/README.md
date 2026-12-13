@@ -1,16 +1,24 @@
 # Character Browser Beta V1
 
-Build `1.0.0-beta.1` for Lumiverse 1.3.0 or later. Open **Cards** in the sidebar to browse JanitorAI, Chub.ai and Saucepan. Datacat is hidden in this beta. Saved details remain available in **History**.
+Build `1.0.0-beta.2` for Lumiverse 1.3.0 or later. Open **Cards** in the sidebar to browse JanitorAI, Chub.ai and Saucepan. Datacat is hidden in this beta. Saved details remain available in **History**.
 
 ## Install or update
 
-Use the release ZIP and follow `README.txt` at its root. The installable folder is `jar_card_pulls`. The `source` folder is for development.
+Use the same ZIP for new installations and updates. The folder and internal identifier remain `jar_card_pulls` so Lumiverse can find your saved settings and history. The `source` folder is for development.
 
 - **First install** — Copy `jar_card_pulls` into `data/extensions`. In **Extend**, choose **Import local**, enable Character Browser and grant **Native execution**.
-- **Update** — Disable the extension, back up `jar_card_pulls` and copy the new `repo` contents into the existing `repo`. Preserve `storage`, `native-runtime` and `node_modules`. Re-enable the extension and refresh Lumiverse.
-- **Verify** — Open **Cards → Settings → Extractor**. Look for **Beta V1 · Basic extractor** and the connected build number `1.0.0-beta.1`.
+- **Update** — Disable the extension, back up `jar_card_pulls` and copy the contents of the supplied `jar_card_pulls/repo` into the existing `jar_card_pulls/repo`. Keep `storage`, `native-runtime` and `node_modules`. Leave the existing folder name unchanged. Re-enable the extension and refresh Lumiverse.
+- **Verify** — Open **Cards → Settings → Extractor**. Look for **Beta V1 · Basic extractor** and the connected build number `1.0.0-beta.2`.
 
 On first launch, choose **Install browser** or **Maybe later**. You can return to **Settings → Browser integration** at any time. Installation runs on the computer hosting Lumiverse, even when you connect from a phone. Uninstalling removes the extension's browser and local runtime. Use the update procedure above to keep them.
+
+## Sign in
+
+Open the site's account menu and choose **Sign in**. The panel opens while the site loads. Press Tab from **Cancel** to reach the first visible sign-in field. Use Tab and Shift+Tab to move between fields. Completed fields stay visible while the browser responds. Complete any verification the site requests. The panel closes when the account is confirmed. Choose **Cancel** at any time to stop.
+
+If the site clears a rejected password, select the field once to retry. Closing the account menu or switching sites clears any unsubmitted Chub.ai token.
+
+Lumiverse operators using the desktop app or a local desktop connection can also choose **Sign in on the Lumiverse computer**. This opens a separate Camoufox window on the computer hosting Lumiverse. Use it only when you control that desktop. If no window appears, cancel and choose **Sign in**.
 
 ## Browse and save
 

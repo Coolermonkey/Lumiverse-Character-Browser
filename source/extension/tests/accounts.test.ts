@@ -281,3 +281,18 @@ test('legacy helper errors point to sign-in from Browse',()=>{
   expect(accountErrorMessage('Log in to Saucepan in Character Browser settings.')).toBe("Sign in to Saucepan using the site's account status on Browse.");
   expect(accountErrorMessage('Open Character Browser settings to log in to JanitorAI or verify access on your Lumiverse PC.')).toBe('Open the JanitorAI account status on Browse to sign in or verify access.');
 });
+
+test('Chub sign-in accepts the current form endpoint and keeps other writes blocked',()=>{
+ const origin='https://ro.chub.ai';
+ expect(allowVerificationRequest('chub',origin+'/authentication/token','GET')).toBe(true);
+ expect(allowVerificationRequest('chub',origin+'/authentication/login','OPTIONS')).toBe(true);
+ expect(allowVerificationRequest('chub',origin+'/authentication/login','POST')).toBe(true);
+ for(const path of ['/authentication/login/extra','/authentication/token','/authentication/reset','/api/account/tokens/core','/api/core/chats','/api/subscribe','/cdn-cgi/challenge-platform/']){
+   expect(allowVerificationRequest('chub',origin+path,'POST')).toBe(false);
+ }
+ for(const host of ['http://ro.chub.ai','https://ro.chub.ai:8000','https://ro.chub.ai.example','https://other.chub.ai','https://api.chub.ai']){
+   expect(allowVerificationRequest('chub',host+'/authentication/login','POST')).toBe(false);
+ }
+ expect(allowVerificationRequest('chub',origin+'/authentication/login','PUT')).toBe(false);
+ expect(allowVerificationRequest('saucepan',origin+'/authentication/login','POST')).toBe(false);
+});
