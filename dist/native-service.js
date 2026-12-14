@@ -38,7 +38,7 @@ var __require = import.meta.require;
 var require_package = __commonJS(function(exports, module) {
   module.exports = {
     name: "card-pulls-helper",
-    version: "1.0.0-beta.2",
+    version: "1.0.0-beta.3",
     private: true,
     type: "module",
     license: "AGPL-3.0-only",

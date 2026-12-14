@@ -2,14 +2,14 @@
 
 **Browse, preview and import character cards without leaving Lumiverse.**
 
-![Version](https://img.shields.io/badge/version-1.0.0--beta.2-blue)
+![Version](https://img.shields.io/badge/version-1.0.0--beta.3-blue)
 ![Lumiverse](https://img.shields.io/badge/Lumiverse-1.3.0%2B-purple)
 ![License](https://img.shields.io/badge/license-AGPL--3.0-green)
 ![Status](https://img.shields.io/badge/status-beta-orange)
 
 Character Browser is an unofficial Lumiverse extension for JanitorAI, Chub.ai and Saucepan. Search by name, paste a character link or browse creators you follow. Preview available greetings, galleries and lorebooks before importing a card. Open **History** to revisit earlier imports.
 
-**Beta.2** improves sign-in, adds an optional desktop sign-in window and fixes the download indicator. [Read the patch notes](PATCH-NOTES.md) · [Report an issue](https://github.com/Coolermonkey/Lumiverse-Character-Browser/issues)
+**Beta V1 · `1.0.0-beta.3`** is a metadata-only update. Both manifests link to the same GitHub repository. Functionality and permissions are unchanged. [Read the patch notes](PATCH-NOTES.md) · [Report an issue](https://github.com/Coolermonkey/Lumiverse-Character-Browser/issues)
 
 ## 🌍 Supported platforms
 
@@ -27,7 +27,7 @@ Datacat is unavailable in this beta. Site permissions and account access determi
 
 You need Lumiverse **1.3.0 or newer** with native runner support and an internet connection.
 
-1. Download `Character-Browser-Beta-V1-1.0.0-beta.2.zip` from [Releases](https://github.com/Coolermonkey/Lumiverse-Character-Browser/releases) when available. Extract the ZIP and copy the included `jar_card_pulls` folder into Lumiverse’s `data/extensions/` directory.
+1. Download `Character-Browser-Beta-V1-1.0.0-beta.3.zip` from [Releases](https://github.com/Coolermonkey/Lumiverse-Character-Browser/releases) when available. Extract the ZIP and copy the included `jar_card_pulls` folder into Lumiverse’s `data/extensions/` directory.
 2. Check that the manifest is at `data/extensions/jar_card_pulls/repo/spindle.json`.
 3. In Lumiverse, open **Extend**, choose **Import local** from the menu, enable **Character Browser** and grant **Native execution**.
 4. Open **Cards** in the sidebar. For JanitorAI, choose **Install browser**. You can skip setup and install the browser later in Character Browser settings.
@@ -39,7 +39,7 @@ You need Lumiverse **1.3.0 or newer** with native runner support and an internet
 1. Disable Character Browser in Lumiverse and back up the existing `jar_card_pulls` folder.
 2. Extract the new version. Merge the contents of the installer’s `jar_card_pulls/repo/` folder into the existing `repo/` folder, replacing matching files. For a GitHub source archive, use the folder containing the top-level `spindle.json`.
 3. Keep the existing `storage/`, `native-runtime/` and `repo/node_modules/` folders in place.
-4. Re-enable the extension and refresh Lumiverse. Under **Cards → Settings → Extractor**, confirm the connected build is `1.0.0-beta.2`. The display label remains **Beta V1**.
+4. Re-enable the extension and refresh Lumiverse. Under **Cards → Settings → Extractor**, confirm the connected build is `1.0.0-beta.3`. The display label remains **Beta V1**.
 
 ## 📖 Using Character Browser
 

@@ -1,6 +1,6 @@
 # Developing Character Browser Beta V1
 
-The display label is **Beta V1**. Build `1.0.0-beta.2` uses `jar_card_pulls` for all installations so Lumiverse can find its original account storage. Imported character and lorebook metadata retain their original keys for recovery. Keep `extension/package.json`, `extension/spindle.json` and `helper/package.json` aligned. Settings reads `displayVersion` from the extension package. Update the manifest description and the settings test when changing the display label.
+The display label is **Beta V1**. Build `1.0.0-beta.3` uses `jar_card_pulls` for all installations so Lumiverse can find its original account storage. Imported character and lorebook metadata retain their original keys for recovery. Keep `extension/package.json`, `extension/spindle.json` and `helper/package.json` aligned. Keep both copies of `spindle.json` identical, including the `github` and `homepage` links to [Lumiverse-Character-Browser](https://github.com/Coolermonkey/Lumiverse-Character-Browser). Settings reads `displayVersion` from the extension package. Update the manifest description and the settings test when changing the display label.
 
 Build the UI, backend and native helper together. The build and test commands leave Lumiverse and installed user data alone. For installation and supported sites, see the [user guide](README.md).
 

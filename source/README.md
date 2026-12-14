@@ -1,6 +1,8 @@
 # Character Browser Beta V1
 
-Build `1.0.0-beta.2` for Lumiverse 1.3.0 or later. Open **Cards** in the sidebar to browse JanitorAI, Chub.ai and Saucepan. Datacat is hidden in this beta. Saved details remain available in **History**.
+Build `1.0.0-beta.3` for Lumiverse 1.3.0 or later. Open **Cards** in the sidebar to browse JanitorAI, Chub.ai and Saucepan. Datacat is hidden in this beta. Saved details remain available in **History**.
+
+This metadata-only release sets `github` and `homepage` in both manifests to the [Character Browser repository](https://github.com/Coolermonkey/Lumiverse-Character-Browser). The display label, identifier, features and permissions are unchanged.
 
 ## Install or update
 
@@ -8,7 +10,7 @@ Use the same ZIP for new installations and updates. The folder and internal iden
 
 - **First install** — Copy `jar_card_pulls` into `data/extensions`. In **Extend**, choose **Import local**, enable Character Browser and grant **Native execution**.
 - **Update** — Disable the extension, back up `jar_card_pulls` and copy the contents of the supplied `jar_card_pulls/repo` into the existing `jar_card_pulls/repo`. Keep `storage`, `native-runtime` and `node_modules`. Leave the existing folder name unchanged. Re-enable the extension and refresh Lumiverse.
-- **Verify** — Open **Cards → Settings → Extractor**. Look for **Beta V1 · Basic extractor** and the connected build number `1.0.0-beta.2`.
+- **Verify** — Open **Cards → Settings → Extractor**. Look for **Beta V1 · Basic extractor** and the connected build number `1.0.0-beta.3`.
 
 On first launch, choose **Install browser** or **Maybe later**. You can return to **Settings → Browser integration** at any time. Installation runs on the computer hosting Lumiverse, even when you connect from a phone. Uninstalling removes the extension's browser and local runtime. Use the update procedure above to keep them.
 
